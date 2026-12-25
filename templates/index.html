@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="{{ me.theme }}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="{{ '#f5f7fa' if me.theme == 'light' else '#090b10' }}" />
+  <meta name="csrf-token" content="{{ csrf_token }}" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <title>Yaqin</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=asset_v) }}" />
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+</head>
+<body class="app-body">
+  <div id="toastContainer" class="toast-container"></div>
+
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left" onclick="switchSection('feed')" style="cursor:pointer;">
+        <div class="brand-logo small">
+          <svg viewBox="0 0 512 512" width="20" height="20" aria-hidden="true">
+            <path d="M148 136 L256 278 L364 136" fill="none" stroke="#ffffff" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="256" y1="278" x2="256" y2="388" stroke="#ffffff" stroke-width="58" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="topbar-title">Yaqin</div>
+          <div class="topbar-sub">
+            <span class="dot online"></span>
+            <span id="onlineCounter">1</span> onlayn
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btnQuickLock" class="icon-btn {% if not me.has_app_passcode %}hidden{% endif %}" onclick="lockAppScreen()" title="Ekranni qulflash">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </button>
+
+        <button class="btn btn-primary btn-sm topbar-create-btn" onclick="openCreatePostModal('post')" title="Yaratish">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span class="hide-xs">Yaratish</span>
+        </button>
+
+        <button class="icon-btn notif-btn" onclick="openNotificationsModal()" title="Bildirishnomalar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="notifBadge" class="mini-badge hidden">0</span>
+        </button>
+
+        <button id="pwaInstallBtn" class="icon-btn hidden" onclick="installPWA()" title="Ilovani o'rnatish">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+
+        {% if me.is_admin %}
+        <button class="icon-btn hide-xs" onclick="switchSection('admin')" title="Admin panel">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </button>
+        {% endif %}
+
+        <button class="topbar-avatar-btn" onclick="switchSection('profile')" title="Profil">
+          <span class="avatar-wrap" style="display:inline-flex;">
+            <span class="mini-avatar" id="myMiniAvatar" style="background: {{ me.avatar_color }}">
+              {% if me.avatar_url %}<img src="{{ me.avatar_url }}" alt="avatar" />{% else %}{{ me.full_name[0]|upper }}{% endif %}
+            </span>
+            <span class="status-dot beacon-sm {{ 'hidden' if me.presence_status == 'hidden' else 'beacon-' + me.presence_status }}" id="myTopBeacon"></span>
+          </span>
+          <span id="myNameLabel" class="hide-xs">{{ me.full_name }}</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="app-main">
+      <!-- DESKTOP NAV RAIL -->
+      <nav class="nav-rail">
+        <button class="rail-btn active" id="railFeed" onclick="switchSection('feed')">
+          <span class="nav-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
+          <span>Lenta</span>
+        </button>
+        <button class="rail-btn" id="railReels" onclick="switchSection('reels')">
+          <span class="nav-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><polygon points="10 8 16 12 10 16 10 8"/></svg></span>
+          <span>Reels</span>
+        </button>
+        <button class="rail-btn" id="railDiscover" onclick="switchSection('discover')">
+          <span class="nav-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+          <span>Odamlar</span>
+        </button>
+        <button class="rail-btn" id="railChats" onclick="switchSection('chats')">
+          <span class="nav-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+          <span>Chat</span>
+          <span id="totalUnreadBadge" class="rail-badge hidden">0</span>
+        </button>
+        <button class="rail-btn" id="railProfile" onclick="switchSection('profile')">
+          <span class="nav-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+          <span>Profil</span>
+        </button>
+        {% if me.is_admin %}
+        <button class="rail-btn" id="railAdmin" onclick="switchSection('admin')">
+          <span class="nav-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+          <span>Admin</span>
+        </button>
+        {% endif %}
+      </nav>
+
+      <!-- 1. LENTA (STORIES + FEED) -->
+      <section id="feedWorkspace" class="full-section">
+        <div class="feed-layout">
+          <div class="feed-main">
+            <div id="profileCompleteBanner" class="complete-banner {% if me.profile_completed %}hidden{% endif %}">
+              <div class="complete-banner-body">
+                <div class="complete-banner-title">Profilingizni to'ldiring</div>
+                <div class="complete-banner-sub">Yosh, hudud va rasmingizni qo'shing — atigi 30 soniya.</div>
+              </div>
+              <div class="complete-banner-actions">
+                <button class="btn btn-primary btn-sm" onclick="openProfileSetupModal()">To'ldirish</button>
+                <button class="icon-btn" onclick="dismissCompleteBanner()" title="Yopish">✕</button>
+              </div>
+            </div>
+
+            <div class="stories-card">
+              <div class="stories-bar" id="storiesBar"></div>
+            </div>
+
+            <div class="feed-tabs-row">
+              <div class="mode-pills">
+                <button class="mode-pill active" id="feedModeAll" onclick="setFeedMode('all')">Yangilar</button>
+                <button class="mode-pill" id="feedModeFollowing" onclick="setFeedMode('following')">Obunalar</button>
+                <button class="mode-pill" id="feedModePopular" onclick="setFeedMode('popular')">Top</button>
+              </div>
+              <div id="activeHashtagChip" class="hashtag-chip hidden">
+                <span id="activeHashtagText">#tag</span>
+                <button onclick="clearHashtagFilter()">✕</button>
+              </div>
+            </div>
+
+            <div id="feedPostsList" class="posts-stream"></div>
+          </div>
+
+          <aside class="feed-aside">
+            <div class="aside-card">
+              <div class="aside-head">
+                <h4>Faol foydalanuvchilar</h4>
+                <button class="link-btn" onclick="switchSection('discover')">Barchasi</button>
+              </div>
+              <div id="asideSuggestions" class="aside-list"></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 2. REELS -->
+      <section id="reelsWorkspace" class="reels-section hidden">
+        <div class="reels-topbar">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <h3 style="font-size:17px; font-weight:700;">Reels</h3>
+            <button class="reel-sort-btn active" id="reelSortAll" onclick="setReelSort('all')">Yangi</button>
+            <button class="reel-sort-btn" id="reelSortPop" onclick="setReelSort('popular')">Top</button>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button class="reel-sort-btn" id="btnGlobalReelMute" onclick="toggleGlobalReelMute()" title="Ovoz">🔊</button>
+            <button class="btn btn-primary btn-sm" onclick="openCreatePostModal('reel')">+ Reels</button>
+          </div>
+        </div>
+        <div id="reelsContainer" class="reels-scroller"></div>
+      </section>
+
+      <!-- 3. ODAMLAR (CLEAN DISCOVER — NO SWIPE, NO MATCHES) -->
+      <section id="discoverWorkspace" class="full-section hidden">
+        <div class="discover-container">
+          <div class="discover-topbar">
+            <div class="discover-search-wrap" id="discoverSearchBox">
+              <svg class="d-search-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="filterQ" autocomplete="off" placeholder="Ism, @username yoki qiziqish..." oninput="onDiscoverSearchInput()" />
+              <button type="button" id="btnClearSearchQ" class="d-clear-btn hidden" onclick="clearDiscoverSearch()" title="Tozalash">✕</button>
+              <button type="button" class="d-filter-btn" id="btnOpenFilterModal" onclick="openDiscoverFilterModal()" title="Filtr">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                <span>Filtr</span>
+                <span id="activeFilterCount" class="d-filter-badge hidden">0</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="quick-chips-bar" id="discoverFiltersBar">
+            <div class="quick-chips-scroll">
+              <button type="button" class="q-chip active" id="chipAll" onclick="applyQuickChip('all')">All</button>
+              <button type="button" class="q-chip" id="chipOnline" onclick="applyQuickChip('online')"><span class="chip-dot-on"></span> Online</button>
+              <button type="button" class="q-chip" id="chipVerified" onclick="applyQuickChip('verified')">Verified</button>
+              <button type="button" class="q-chip" id="chipFemale" onclick="applyQuickChip('ayol')">Female</button>
+              <button type="button" class="q-chip" id="chipMale" onclick="applyQuickChip('erkak')">Male</button>
+            </div>
+            <div class="discover-meta-bar">
+              <span id="discoverCountLabel" class="user-sub">Yuklanmoqda...</span>
+              <button type="button" id="btnResetAllFilters" class="link-btn hidden" onclick="resetDiscoverFilters()">Tozalash</button>
+            </div>
+          </div>
+
+          <div id="gridSearchView" class="portrait-grid"></div>
+        </div>
+      </section>
+
+      <!-- 4. CHAT -->
+      <div class="workspace hidden" id="chatsWorkspace">
+        <aside class="sidebar" id="sidebar">
+          <div class="panel-header">
+            <h3>Suhbatlar</h3>
+          </div>
+          <div class="chat-search-box">
+            <input type="text" id="chatSearchInput" placeholder="Suhbatlardan qidirish..." oninput="renderConversations()" />
+          </div>
+          <div id="conversationsList" class="list-scroll"></div>
+        </aside>
+
+        <main class="chat-area" id="chatArea">
+          <div id="chatEmpty" class="chat-empty">
+            <div class="empty-icon-svg">
+              <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <h2>Suhbatni tanlang</h2>
+            <p>Tezkor yozishma, rasm, ovozli xabar hamda HD audio/video qo'ng'iroqlar.</p>
+          </div>
+
+          <div id="chatActive" class="chat-active hidden">
+            <div class="chat-header">
+              <div class="chat-partner" onclick="currentPartner && openUserProfileModal(currentPartner.id)" style="cursor:pointer;">
+                <button class="icon-btn mobile-only" onclick="event.stopPropagation(); closeMobileChat()" aria-label="Orqaga">
+                  <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <div class="avatar-wrap">
+                  <div class="avatar" id="partnerAvatar">A</div>
+                  <span class="status-dot" id="partnerDot"></span>
+                </div>
+                <div style="min-width:0;">
+                  <div class="partner-name" id="partnerName">Foydalanuvchi</div>
+                  <div class="partner-meta" id="partnerMeta">Offline</div>
+                </div>
+              </div>
+
+              <div class="chat-actions">
+                <button class="icon-btn" onclick="toggleChatMsgSearch()" title="Xabar qidirish">
+                  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                </button>
+                <button class="icon-btn call-trigger-btn" onclick="startCall('audio')" title="Audio qo'ng'iroq">
+                  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                </button>
+                <button class="icon-btn call-trigger-btn" onclick="startCall('video')" title="Video qo'ng'iroq">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                </button>
+                <div class="chat-more-wrap">
+                  <button class="icon-btn" onclick="toggleChatMoreMenu(event)" title="Boshqa amallar">
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+                  </button>
+                  <div id="chatMoreMenu" class="dropdown-menu hidden">
+                    <button onclick="closeChatMoreMenu(); currentPartner && openUserProfileModal(currentPartner.id)">Profilni ko'rish</button>
+                    <button onclick="closeChatMoreMenu(); openReportModal()">Shikoyat yuborish</button>
+                    <button class="danger-opt" onclick="closeChatMoreMenu(); blockCurrentPartner()">Bloklash</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="chatMsgSearchBar" class="chat-msg-search-bar hidden">
+              <input type="text" id="chatMsgSearchInput" placeholder="Xabarlar ichidan qidirish..." oninput="runChatMsgSearch()" />
+              <span id="chatMsgSearchCount" class="user-sub" style="white-space:nowrap;"></span>
+              <button type="button" class="icon-btn" onclick="stepChatMsgSearch(-1)" title="Oldingi">↑</button>
+              <button type="button" class="icon-btn" onclick="stepChatMsgSearch(1)" title="Keyingi">↓</button>
+              <button type="button" class="icon-btn" onclick="toggleChatMsgSearch(false)" title="Yopish">✕</button>
+            </div>
+            <div id="messagesContainer" class="messages-container tg-chat-bg"></div>
+            <div id="typingIndicator" class="typing-indicator hidden">Yozmoqda...</div>
+
+            <div id="replyBar" class="reply-bar hidden">
+              <div class="reply-bar-line"></div>
+              <div class="reply-bar-body">
+                <div class="reply-bar-title" id="replyBarName">Javob</div>
+                <div class="reply-bar-text" id="replyBarText"></div>
+              </div>
+              <button class="icon-btn" onclick="clearReplyOrEdit()">✕</button>
+            </div>
+
+            <div id="voiceRecBar" class="voice-rec-bar hidden">
+              <span class="rec-pulse"></span>
+              <span id="voiceRecTimer">00:00</span> — Ovoz yozilmoqda...
+              <div style="margin-left:auto; display:flex; gap:8px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="cancelVoiceRecording()">Bekor</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="stopAndSendVoice()">Yuborish</button>
+              </div>
+            </div>
+
+            <div id="emojiBar" class="emoji-bar hidden">
+              <button type="button" onclick="insertEmoji('😊')">😊</button>
+              <button type="button" onclick="insertEmoji('😂')">😂</button>
+              <button type="button" onclick="insertEmoji('❤️')">❤️</button>
+              <button type="button" onclick="insertEmoji('🔥')">🔥</button>
+              <button type="button" onclick="insertEmoji('👍')">👍</button>
+              <button type="button" onclick="insertEmoji('😍')">😍</button>
+              <button type="button" onclick="insertEmoji('👋')">👋</button>
+              <button type="button" onclick="insertEmoji('🙌')">🙌</button>
+              <button type="button" onclick="insertEmoji('😎')">😎</button>
+              <button type="button" onclick="insertEmoji('🎉')">🎉</button>
+            </div>
+
+            <form id="messageForm" class="message-form">
+              <input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" onchange="uploadChatImage(event)" />
+              <button type="button" class="icon-btn" onclick="openCameraStudio('chat')" title="Kamera">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+              </button>
+              <button type="button" class="icon-btn" onclick="document.getElementById('chatImageInput').click()" title="Rasm">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              </button>
+              <button type="button" class="icon-btn" onclick="toggleEmojiBar()" title="Emoji">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+              </button>
+              <input type="text" id="messageInput" placeholder="Xabar yozing..." autocomplete="off" maxlength="1000" />
+              <button type="button" class="icon-btn" id="btnVoiceMic" onclick="startVoiceRecording()" title="Ovozli xabar">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+              </button>
+              <button type="submit" class="btn btn-primary btn-send" id="btnSendMsg" title="Yuborish">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </button>
+            </form>
+          </div>
+        </main>
+      </div>
+
+      <!-- 5. PROFIL (CLEAN 4 TABS + 4 SETTINGS PANES) -->
+      <section id="profileWorkspace" class="full-section hidden">
+        <div class="profile-container">
+          <div class="ig-profile-header">
+            <div class="ig-avatar-col">
+              <div class="avatar-wrap" style="display:inline-flex;">
+                <div class="avatar xl" id="myProfileBigAvatar" style="background: {{ me.avatar_color }}; cursor:zoom-in;" onclick="ME.avatar_url && openLightbox(ME.avatar_url)" title="Rasmni kattalashtirish">
+                  {% if me.avatar_url %}<img src="{{ me.avatar_url }}" alt="avatar" />{% else %}{{ me.full_name[0]|upper }}{% endif %}
+                </div>
+                <span class="status-dot beacon-lg {{ 'hidden' if me.presence_status == 'hidden' else 'beacon-' + me.presence_status }}" id="myProfileBeacon"></span>
+              </div>
+            </div>
+            <div class="ig-info-col">
+              <div class="ig-top-row">
+                <h2 id="myProfileName">{{ me.full_name }} {% if me.is_verified %}<span class="verified-svg-wrap"><svg viewBox="0 0 24 24" width="17" height="17"><path fill="#3b82f6" d="M12 2l2.39 1.98 3.09-.35.87 2.98 2.65 1.61-.58 3.06L22 14l-1.58 2.72.58 3.06-2.65 1.61-.87 2.98-3.09-.35L12 22l-2.39-1.98-3.09.35-.87-2.98L3 15.78l.58-3.06L2 10l1.58-2.72-.58-3.06 2.65-1.61.87-2.98 3.09.35L12 2z"/><path fill="#fff" d="M10.4 15.6L7.2 12.4l1.4-1.4 1.8 1.8 4.8-4.8 1.4 1.4-6.2 6.2z"/></svg></span>{% endif %}</h2>
+                <span class="username-tag" id="myProfileUsername">@{{ me.username }}</span>
+                <div class="ig-header-btns">
+                  <button class="btn btn-primary btn-sm" onclick="openCreatePostModal('post')">+ Post</button>
+                  <button class="btn btn-outline btn-sm" onclick="switchMyProfileTab('settings')">Tahrirlash</button>
+                  <button class="btn btn-outline btn-sm" onclick="logout()">Chiqish</button>
+                </div>
+              </div>
+              <div class="ig-stats-row">
+                <span><strong id="myStatPosts">0</strong> post</span>
+                <span><strong id="myStatFollowers">0</strong> obunachi</span>
+                <span><strong id="myStatFollowing">0</strong> obuna</span>
+              </div>
+              <div class="ig-bio-block">
+                <div id="myProfileMeta" class="user-sub">
+                  {% if me.age >= 18 %}{{ me.age }} yosh{% endif %}{% if me.gender_label %} • {{ me.gender_label }}{% endif %}{% if me.region %} • {{ me.region }}{% endif %}
+                </div>
+                <div id="myProfileBio" class="bio-text">{{ me.bio }}</div>
+                <div id="myProfileInterests" class="user-tags">{{ me.interests }}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ig-tabs">
+            <button class="ig-tab active" id="pTabPosts" onclick="switchMyProfileTab('posts')">Postlar</button>
+            <button class="ig-tab" id="pTabReels" onclick="switchMyProfileTab('reels')">Reels</button>
+            <button class="ig-tab" id="pTabSaved" onclick="switchMyProfileTab('saved')">Saqlangan</button>
+            <button class="ig-tab" id="pTabSettings" onclick="switchMyProfileTab('settings')">Sozlamalar</button>
+          </div>
+
+          <div id="myMediaGrid" class="ig-grid"></div>
+
+          <!-- SOZLAMALAR (TOZA 4 BO'LIM) -->
+          <div id="mySettingsPanel" class="settings-shell hidden">
+            <div class="settings-nav" id="settingsNav">
+              <div class="settings-group">
+                <button type="button" class="settings-nav-item active" data-pane="account" onclick="openSettingsPane('account')">
+                  <span class="s-ico blue">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  </span>
+                  <div class="s-nav-text">
+                    <div class="s-nav-title">Profil va Avatar</div>
+                    <div class="s-nav-sub">Ism, @username, Gender, bio</div>
+                  </div>
+                  <span class="s-chevron">›</span>
+                </button>
+
+                <button type="button" class="settings-nav-item" data-pane="badges" onclick="openSettingsPane('badges')">
+                  <span class="s-ico gold">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  </span>
+                  <div class="s-nav-text">
+                    <div class="s-nav-title">Belgilar va Chiroqcha</div>
+                    <div class="s-nav-sub">Galichka, maxsus belgi, onlayn chiroqcha</div>
+                  </div>
+                  <span class="s-chevron">›</span>
+                </button>
+
+                <button type="button" class="settings-nav-item" data-pane="privacy" onclick="openSettingsPane('privacy')">
+                  <span class="s-ico green">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  </span>
+                  <div class="s-nav-text">
+                    <div class="s-nav-title">Maxfiylik</div>
+                    <div class="s-nav-sub">Online, qo'ng'iroqlar, bloklar</div>
+                  </div>
+                  <span class="s-chevron">›</span>
+                </button>
+
+                <button type="button" class="settings-nav-item" data-pane="security" onclick="openSettingsPane('security')">
+                  <span class="s-ico purple">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </span>
+                  <div class="s-nav-text">
+                    <div class="s-nav-title">Xavfsizlik</div>
+                    <div class="s-nav-sub">PIN-kod, Gmail 2FA, parol</div>
+                  </div>
+                  <span class="s-chevron">›</span>
+                </button>
+
+                <button type="button" class="settings-nav-item" data-pane="appearance" onclick="openSettingsPane('appearance')">
+                  <span class="s-ico cyan">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
+                  </span>
+                  <div class="s-nav-text">
+                    <div class="s-nav-title">Ko'rinish va Ovoz</div>
+                    <div class="s-nav-sub">Mavzu, ovozlar, verifikatsiya</div>
+                  </div>
+                  <span class="s-chevron">›</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="settings-detail" id="settingsDetail">
+              <div class="settings-mobile-bar">
+                <button type="button" class="icon-btn" onclick="closeSettingsPaneMobile()">←</button>
+                <span id="settingsDetailTitle">Profil va Avatar</span>
+              </div>
+
+              <!-- 1. PROFIL VA AVATAR -->
+              <div class="settings-pane" id="pane_account">
+                <div class="settings-card">
+                  <div class="avatar-editor">
+                    <div class="avatar lg" id="settingsAvatarPreview" style="background: {{ me.avatar_color }}">
+                      {% if me.avatar_url %}<img src="{{ me.avatar_url }}" alt="avatar" />{% else %}{{ me.full_name[0]|upper }}{% endif %}
+                    </div>
+                    <div class="avatar-editor-actions">
+                      <input type="file" id="avatarUploadInput" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" onchange="uploadAvatar(event)" />
+                      <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('avatarUploadInput').click()">Galereya</button>
+                      <button type="button" class="btn btn-outline btn-sm" onclick="openCameraStudio('avatar')">Kamera</button>
+                      <button type="button" class="btn btn-outline btn-sm" onclick="deleteAvatar()">O'chirish</button>
+                    </div>
+                  </div>
+
+                  <div id="profileMsg" class="alert hidden"></div>
+                  <form id="profileForm" class="auth-form">
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label>Ism</label>
+                        <input type="text" id="editName" value="{{ me.full_name }}" required />
+                      </div>
+                      <div class="form-group">
+                        <label>Username (@)</label>
+                        <input type="text" id="editUsername" value="{{ me.username }}" required />
+                      </div>
+                    </div>
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label>Yosh (18+)</label>
+                        <input type="number" id="editAge" min="18" max="99" value="{{ me.age if me.age >= 18 else 20 }}" required />
+                      </div>
+                      <div class="form-group">
+                        <label>Gender</label>
+                        <select id="editGender" required>
+                          <option value="">Select...</option>
+                          <option value="erkak" {% if me.gender == 'erkak' %}selected{% endif %}>Male</option>
+                          <option value="ayol" {% if me.gender == 'ayol' %}selected{% endif %}>Female</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label>Hudud</label>
+                      <select id="editRegion" required>
+                        <option value="">Hududni tanlang...</option>
+                        {% for r in regions %}
+                        <option value="{{ r }}" {% if r == me.region %}selected{% endif %}>{{ r }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label>Qiziqishlar</label>
+                      <input type="text" id="editInterests" value="{{ me.interests }}" placeholder="IT, sport, sayohat, musiqa" maxlength="200" />
+                    </div>
+                    <div class="form-group">
+                      <label>Bio</label>
+                      <textarea id="editBio" rows="2" maxlength="300">{{ me.bio }}</textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Saqlash</button>
+                  </form>
+                </div>
+              </div>
+
+              <!-- 1B. BELGILAR VA ONLAYN CHIROQCHA -->
+              <div class="settings-pane hidden" id="pane_badges">
+                <div class="settings-card badge-live-preview">
+                  <div class="avatar-wrap">
+                    <div class="avatar lg" id="badgePreviewAvatar" style="background: {{ me.avatar_color }}">
+                      {% if me.avatar_url %}<img src="{{ me.avatar_url }}" alt="avatar" />{% else %}{{ me.full_name[0]|upper }}{% endif %}
+                    </div>
+                    <span class="status-dot beacon-md {{ 'hidden' if me.presence_status == 'hidden' else 'beacon-' + me.presence_status }}" id="badgePreviewBeacon"></span>
+                  </div>
+                  <div style="min-width:0;">
+                    <div class="badge-preview-name" id="badgePreviewName">{{ me.full_name }}</div>
+                    <div class="user-sub" id="badgePreviewPresence">Onlayn — yashil chiroqcha yonib turibdi</div>
+                  </div>
+                </div>
+
+                <div class="settings-card">
+                  <div class="settings-subhead">Jonli onlayn chiroqcha</div>
+                  <div class="presence-grid" id="presencePicker">
+                    <button type="button" class="presence-opt {{ 'active' if me.presence_status == 'online' else '' }}" data-p="online" onclick="selectPresenceStatus('online')">
+                      <span class="p-lamp beacon-online"></span>
+                      <div>
+                        <div class="p-opt-title">Online</div>
+                        <div class="p-opt-sub">Yonib turuvchi yashil</div>
+                      </div>
+                    </button>
+                    <button type="button" class="presence-opt {{ 'active' if me.presence_status == 'busy' else '' }}" data-p="busy" onclick="selectPresenceStatus('busy')">
+                      <span class="p-lamp beacon-busy"></span>
+                      <div>
+                        <div class="p-opt-title">Bandman</div>
+                        <div class="p-opt-sub">Sariq chiroqcha</div>
+                      </div>
+                    </button>
+                    <button type="button" class="presence-opt {{ 'active' if me.presence_status == 'dnd' else '' }}" data-p="dnd" onclick="selectPresenceStatus('dnd')">
+                      <span class="p-lamp beacon-dnd"></span>
+                      <div>
+                        <div class="p-opt-title">Bezovta qilmang</div>
+                        <div class="p-opt-sub">Qizil chiroqcha</div>
+                      </div>
+                    </button>
+                    <button type="button" class="presence-opt {{ 'active' if me.presence_status == 'hidden' else '' }}" data-p="hidden" onclick="selectPresenceStatus('hidden')">
+                      <span class="p-lamp beacon-off"></span>
+                      <div>
+                        <div class="p-opt-title">Ko'rinmas</div>
+                        <div class="p-opt-sub">Chiroqcha yashirin</div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="settings-card">
+                  <div class="settings-subhead">Ism yonidagi galichka va belgilar</div>
+                  <div class="badge-picker-grid" id="badgePickerGrid"></div>
+                </div>
+              </div>
+
+              <!-- 2. MAXFIYLIK -->
+              <div class="settings-pane hidden" id="pane_privacy">
+                <div class="settings-card">
+                  <div class="toggle-item">
+                    <div>
+                      <div class="toggle-title">Online holatni yashirish</div>
+                      <div class="toggle-desc">Oxirgi faollik va yashil nuqta boshqalarga ko'rinmaydi</div>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="setHideOnline" {% if me.hide_online %}checked{% endif %} onchange="saveAppSettings()" />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+
+                  <div class="toggle-item">
+                    <div>
+                      <div class="toggle-title">Postlardagi layk sonini yashirish</div>
+                      <div class="toggle-desc">Boshqalar postlaringizdagi layklar sonini ko'rmaydi</div>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="setHideLikes" {% if me.hide_like_counts %}checked{% endif %} onchange="saveAppSettings()" />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+
+                  <div class="toggle-item">
+                    <div>
+                      <div class="toggle-title">Kiruvchi qo'ng'iroqlar</div>
+                      <div class="toggle-desc">Audio va video qo'ng'iroqlarni qabul qilish</div>
+                    </div>
+                    <select id="setCallPrivacy" class="compact-select" onchange="saveAppSettings()">
+                      <option value="everyone" {% if me.call_privacy != 'nobody' %}selected{% endif %}>Hamma</option>
+                      <option value="nobody" {% if me.call_privacy == 'nobody' %}selected{% endif %}>Hech kim</option>
+                    </select>
+                  </div>
+
+                  <div class="toggle-item">
+                    <div>
+                      <div class="toggle-title">Qidiruvdan yashirinish</div>
+                      <div class="toggle-desc">Odamlar ro'yxatida vaqtincha ko'rinmaslik</div>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="setPaused" {% if me.is_paused %}checked{% endif %} onchange="saveAppSettings()" />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="settings-card">
+                  <div class="settings-subhead">Bloklangan foydalanuvchilar</div>
+                  <div id="blockedList" class="blocked-list">Yuklanmoqda...</div>
+                </div>
+              </div>
+
+              <!-- 3. XAVFSIZLIK -->
+              <div class="settings-pane hidden" id="pane_security">
+                <div class="settings-card">
+                  <div class="toggle-item">
+                    <div>
+                      <div class="toggle-title">Ilova ekrani paroli (4 xonali PIN)</div>
+                      <div class="toggle-desc" id="passcodeStatusDesc">
+                        {% if me.has_app_passcode %}Yoqilgan — ilova ekrani PIN-kod bilan himoyalangan{% else %}O'chirilgan — qo'shimcha himoya uchun o'rnating{% endif %}
+                      </div>
+                    </div>
+                    <span class="tag-pill {% if me.has_app_passcode %}green{% endif %}" id="passcodeStatusPill">
+                      {% if me.has_app_passcode %}Yoqilgan{% else %}O'chiq{% endif %}
+                    </span>
+                  </div>
+
+                  <div style="display:flex; flex-wrap:wrap; gap:8px; padding:10px 0 12px; border-bottom:1px solid var(--border);">
+                    <button type="button" class="btn btn-primary btn-sm" id="btnOpenPasscodeSet" onclick="openPasscodeModal('set')">
+                      {% if me.has_app_passcode %}PIN-kodni almashtirish{% else %}PIN-kod o'rnatish{% endif %}
+                    </button>
+                    <button type="button" class="btn btn-outline btn-sm {% if not me.has_app_passcode %}hidden{% endif %}" id="btnLockNowSettings" onclick="lockAppScreen()">Qulflash</button>
+                    <button type="button" class="btn btn-danger btn-sm {% if not me.has_app_passcode %}hidden{% endif %}" id="btnRemovePasscode" onclick="openPasscodeModal('remove')">O'chirish</button>
+                  </div>
+
+                  <div class="toggle-item {% if not me.has_app_passcode %}hidden{% endif %}" id="lockTimeoutRow">
+                    <div>
+                      <div class="toggle-title">Avtomatik qulflash</div>
+                      <div class="toggle-desc">Harakatsizlikdan so'ng avtomatik qulflash</div>
+                    </div>
+                    <select id="setLockTimeout" class="compact-select" onchange="saveAppSettings()">
+                      <option value="1" {% if me.app_lock_timeout == 1 %}selected{% endif %}>1 daqiqa</option>
+                      <option value="5" {% if me.app_lock_timeout == 5 %}selected{% endif %}>5 daqiqa</option>
+                      <option value="15" {% if me.app_lock_timeout == 15 %}selected{% endif %}>15 daqiqa</option>
+                      <option value="60" {% if me.app_lock_timeout == 60 %}selected{% endif %}>1 soat</option>
+                      <option value="0" {% if me.app_lock_timeout == 0 %}selected{% endif %}>Faqat qo'lda</option>
+                    </select>
+                  </div>
+
+                  <div class="toggle-item">
+                    <div>
+                      <div class="toggle-title">Kirishda Gmail 2FA kodi</div>
+                      <div class="toggle-desc">Har kirishda 6 xonali xavfsizlik kodi so'raladi</div>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="setOtpLogin" {% if me.otp_login_enabled %}checked{% endif %} onchange="saveAppSettings()" />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="settings-card">
+                  <div class="settings-subhead">Parolni yangilash</div>
+                  <form id="passwordForm" class="auth-form">
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label>Joriy parol</label>
+                        <input type="password" id="curPassword" required />
+                      </div>
+                      <div class="form-group">
+                        <label>Yangi parol (6+ belgi)</label>
+                        <input type="password" id="newPassword" minlength="6" required />
+                      </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm" style="align-self:flex-start;">Yangilash</button>
+                  </form>
+
+                  <div class="danger-zone">
+                    <h4>Akkauntni o'chirish</h4>
+                    <p class="toggle-desc">Barcha post, Reels, story va xabarlaringiz butunlay o'chadi.</p>
+                    <div class="danger-row">
+                      <input type="password" id="deleteAccPassword" placeholder="Parolingizni kiriting" />
+                      <button type="button" class="btn btn-danger btn-sm" onclick="deleteAccount()">O'chirish</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4. KO'RINISH VA OVOZ -->
+              <div class="settings-pane hidden" id="pane_appearance">
+                <div class="settings-card">
+                  <div class="toggle-item">
+                    <div>
+                      <div class="toggle-title">Ilova mavzusi</div>
+                      <div class="toggle-desc">Tungi yoki kunduzgi ko'rinish</div>
+                    </div>
+                    <select id="setTheme" class="compact-select" onchange="saveAppSettings()">
+                      <option value="dark" {% if me.theme == 'dark' %}selected{% endif %}>Tungi (Dark)</option>
+                      <option value="light" {% if me.theme == 'light' %}selected{% endif %}>Kunduzgi (Light)</option>
+                    </select>
+                  </div>
+
+                  <div class="toggle-item">
+                    <div>
+                      <div class="toggle-title">Bildirishnoma va qo'ng'iroq ovozlari</div>
+                      <div class="toggle-desc">Xabar va qo'ng'iroq signallarini yoqish</div>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="setSound" {% if me.sound_enabled %}checked{% endif %} onchange="saveAppSettings()" />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+
+                  <div class="toggle-item">
+                    <div>
+                      <div class="toggle-title">Qo'ng'iroq ohangi</div>
+                      <div class="toggle-desc">Kiruvchi qo'ng'iroq melodiyasi</div>
+                    </div>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                      <select id="setRingtone" class="compact-select" onchange="selectRingtone(this.value)">
+                        <option value="iphone" {% if me.ringtone == 'iphone' %}selected{% endif %}>iPhone Reflection</option>
+                        <option value="marimba" {% if me.ringtone == 'marimba' %}selected{% endif %}>Marimba</option>
+                        <option value="telegram" {% if me.ringtone == 'telegram' %}selected{% endif %}>Telegram</option>
+                      </select>
+                      <button type="button" class="btn btn-outline btn-sm" onclick="previewSound('incoming')">▶️</button>
+                    </div>
+                  </div>
+
+                  <div class="toggle-item">
+                    <div>
+                      <div class="toggle-title">Rasmiy tasdiqlash (Verified)</div>
+                      <div class="toggle-desc" id="verifyStatusDesc">
+                        {% if me.is_verified %}Profilingiz rasmiy tasdiqlangan!
+                        {% elif me.verify_status == 'pending' %}Arizangiz tekshiruvda...
+                        {% else %}Haqiqiy profil belgisi uchun selfi yuboring{% endif %}
+                      </div>
+                    </div>
+                    <input type="file" id="verifySelfieInput" accept="image/*" class="hidden" onchange="uploadVerifySelfie(event)" />
+                    <button type="button" class="btn btn-primary btn-sm" {% if me.is_verified or me.verify_status == 'pending' %}disabled{% endif %} onclick="document.getElementById('verifySelfieInput').click()">
+                      {% if me.is_verified %}Tasdiqlangan{% elif me.verify_status == 'pending' %}Kutilmoqda{% else %}Ariza{% endif %}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. ADMIN PANEL -->
+      {% if me.is_admin %}
+      <section id="adminWorkspace" class="full-section hidden">
+        <div class="profile-container">
+          <div class="section-head">
+            <h2>Admin Panel</h2>
+            <p>Statistika, verifikatsiya arizalari, shikoyatlar va foydalanuvchilar</p>
+          </div>
+          <div class="stats-grid" id="adminStats"></div>
+          <div class="settings-grid">
+            <div class="settings-card">
+              <h3>Verifikatsiya arizalari</h3>
+              <div id="adminVerifyList" class="admin-list"></div>
+            </div>
+            <div class="settings-card">
+              <h3>Tushgan shikoyatlar</h3>
+              <div id="adminReportsList" class="admin-list"></div>
+            </div>
+            <div class="settings-card" style="grid-column: 1 / -1;">
+              <h3>Barcha foydalanuvchilar</h3>
+              <div id="adminUsersList" class="admin-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      {% endif %}
+    </div>
+
+    <!-- MOBILE BOTTOM BAR -->
+    <nav class="bottom-nav">
+      <button class="bottom-btn active" id="botFeed" onclick="switchSection('feed')">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <small>Lenta</small>
+      </button>
+      <button class="bottom-btn" id="botReels" onclick="switchSection('reels')">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+        <small>Reels</small>
+      </button>
+      <button class="bottom-btn" id="botDiscover" onclick="switchSection('discover')">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <small>Odamlar</small>
+      </button>
+      <button class="bottom-btn" id="botChats" onclick="switchSection('chats')" style="position:relative;">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span id="botUnreadBadge" class="mini-badge hidden" style="top:2px; right:14px;">0</span>
+        <small>Chat</small>
+      </button>
+      <button class="bottom-btn" id="botProfile" onclick="switchSection('profile')">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <small>Profil</small>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: STORY YARATISH -->
+  <div id="createStoryModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Yangi Story</h3>
+        <button class="icon-btn" onclick="closeModal('createStoryModal')">✕</button>
+      </div>
+      <form id="createStoryForm" class="modal-body auth-form">
+        <div class="form-group">
+          <label>Rasm yoki video (ixtiyoriy)</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="file" id="storyMediaInput" accept="image/*,video/mp4,video/webm,video/quicktime" />
+            <button type="button" class="btn btn-outline btn-sm" style="white-space:nowrap;" onclick="closeModal('createStoryModal'); openCameraStudio('story')">Kamera</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Matn</label>
+          <textarea id="storyTextInput" rows="3" placeholder="Story matni..." maxlength="280"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Fon rangi</label>
+          <div class="gradient-picker" id="gradientPicker">
+            {% for g in story_gradients %}
+            <button type="button" class="grad-dot {% if loop.first %}active{% endif %}" style="background: {{ g }}" data-grad="{{ g }}" onclick="selectStoryGrad(this)"></button>
+            {% endfor %}
+          </div>
+        </div>
+        <div id="storyUploadWrap" class="upload-progress hidden">
+          <div class="upload-bar"><div id="storyUploadFill" class="upload-fill"></div></div>
+          <span id="storyUploadPct">0%</span>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="storySubmitBtn">Joylash</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: POST YOKI REELS YARATISH -->
+  <div id="createPostModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Yangi kontent</h3>
+        <button class="icon-btn" onclick="closeModal('createPostModal')">✕</button>
+      </div>
+      <form id="createPostForm" class="modal-body auth-form">
+        <div class="auth-seg" style="margin-bottom:4px;">
+          <button type="button" class="auth-seg-btn active" id="cpTypePost" onclick="setCreatePostType('post')">Post</button>
+          <button type="button" class="auth-seg-btn" id="cpTypeReel" onclick="setCreatePostType('reel')">Reels</button>
+        </div>
+        <input type="hidden" id="cpPostType" value="post" />
+        <div class="form-group">
+          <label id="cpMediaLabel">Rasm yoki video</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="file" id="cpMediaInput" accept="image/*,video/mp4,video/webm,video/quicktime" required />
+            <button type="button" class="btn btn-outline btn-sm" style="white-space:nowrap;" onclick="closeModal('createPostModal'); openCameraStudio(document.getElementById('cpPostType').value)">Kamera</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Izoh (#heshteglar)</label>
+          <textarea id="cpCaptionInput" rows="3" placeholder="Izoh yozing..." maxlength="600"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Joylashuv (ixtiyoriy)</label>
+          <input type="text" id="cpLocationInput" placeholder="Masalan: Toshkent" maxlength="80" />
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="cpAllowDownload" checked />
+          <span>Yuklab olishga ruxsat berish</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="cpHideLikes" {% if me.hide_like_counts %}checked{% endif %} />
+          <span>Layklar sonini yashirish</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="cpDisableComments" />
+          <span>Izohlarni yopish</span>
+        </label>
+        <div id="postUploadWrap" class="upload-progress hidden">
+          <div class="upload-bar"><div id="postUploadFill" class="upload-fill"></div></div>
+          <span id="postUploadPct">0%</span>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="cpSubmitBtn">Joylash</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: POST TAHRIRLASH -->
+  <div id="editPostModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Postni tahrirlash</h3>
+        <button class="icon-btn" onclick="closeModal('editPostModal')">✕</button>
+      </div>
+      <form id="editPostForm" class="modal-body auth-form">
+        <input type="hidden" id="epPostId" />
+        <div class="form-group">
+          <label>Izoh</label>
+          <textarea id="epCaption" rows="3" maxlength="600"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Joylashuv</label>
+          <input type="text" id="epLocation" maxlength="80" />
+        </div>
+        <label class="checkbox-row"><input type="checkbox" id="epAllowDownload" /><span>Yuklab olishga ruxsat</span></label>
+        <label class="checkbox-row"><input type="checkbox" id="epHideLikes" /><span>Layklar sonini yashirish</span></label>
+        <label class="checkbox-row"><input type="checkbox" id="epDisableComments" /><span>Izohlarni yopish</span></label>
+        <button type="submit" class="btn btn-primary btn-full">Saqlash</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SHARE / FORWARD -->
+  <div id="shareModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="shareModalTitle">Do'stlarga yuborish</h3>
+        <button class="icon-btn" onclick="closeModal('shareModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="shareSearchInput" placeholder="Ism yoki @username..." oninput="renderShareRecipients()" style="margin-bottom:10px;" />
+        <div id="shareRecipientsList" class="share-list">Yuklanmoqda...</div>
+        <div id="shareNoteWrap" style="margin-top:10px;">
+          <input type="text" id="shareNoteInput" placeholder="Qo'shimcha xabar (ixtiyoriy)..." maxlength="300" />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button type="button" class="btn btn-primary" style="flex:1;" id="btnConfirmShare" onclick="confirmShareAction()">Yuborish</button>
+          <button type="button" class="btn btn-outline btn-sm hidden" id="btnShareCopyLink" onclick="copySharedPostLink()">Havola</button>
+          <a class="btn btn-outline btn-sm hidden" id="btnShareDownload" href="#" download>Yuklash</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SINGLE POST VIEWER -->
+  <div id="postDetailModal" class="modal hidden">
+    <div class="modal-box wide">
+      <div class="modal-header">
+        <h3 id="pdModalTitle">Post</h3>
+        <button class="icon-btn" onclick="closeModal('postDetailModal')">✕</button>
+      </div>
+      <div class="modal-body" id="pdModalBody">Yuklanmoqda...</div>
+    </div>
+  </div>
+
+  <!-- MODAL: STORY VIEWER -->
+  <div id="storyViewerModal" class="modal story-modal hidden">
+    <div class="story-stage">
+      <div class="story-bars" id="storyProgressBars"></div>
+      <div class="story-head">
+        <div class="story-author" id="storyAuthorArea"></div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="icon-btn light" id="btnStoryPause" onclick="toggleStoryPause()" title="Pauza">⏸️</button>
+          <button class="icon-btn light hidden" id="btnStoryMute" onclick="toggleStoryMute()" title="Ovoz">🔊</button>
+          <button class="icon-btn light hidden" id="btnStoryDelete" onclick="deleteCurrentStory()" title="O'chirish">🗑️</button>
+          <button class="icon-btn light" onclick="closeStoryViewer()">✕</button>
+        </div>
+      </div>
+      <div class="story-tap-prev" onclick="prevStory()"></div>
+      <div class="story-tap-next" onclick="nextStory()"></div>
+      <div id="storyMediaStage" class="story-media-stage"></div>
+      <div class="story-reactions-row hidden" id="storyQuickReactions">
+        <button onclick="sendStoryReaction('🔥')">🔥</button>
+        <button onclick="sendStoryReaction('😍')">😍</button>
+        <button onclick="sendStoryReaction('😂')">😂</button>
+        <button onclick="sendStoryReaction('❤️')">❤️</button>
+        <button onclick="sendStoryReaction('👏')">👏</button>
+      </div>
+      <div class="story-footer" id="storyFooter"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: COMMENTS -->
+  <div id="commentsModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Izohlar</h3>
+        <button class="icon-btn" onclick="closeModal('commentsModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="commentsList" class="comments-list"></div>
+        <div id="commentsClosedNotice" class="user-sub hidden" style="text-align:center; padding:8px;">Muallif izohlarni yopgan.</div>
+        <form id="commentForm" class="comment-form">
+          <input type="text" id="commentInput" placeholder="Izoh yozing..." maxlength="400" required />
+          <button type="submit" class="btn btn-primary btn-sm">Yuborish</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: OTHER USER PROFILE -->
+  <div id="userProfileModal" class="modal hidden">
+    <div class="modal-box wide">
+      <div class="modal-header">
+        <h3 id="upModalTitle">Profil</h3>
+        <button class="icon-btn" onclick="closeModal('userProfileModal')">✕</button>
+      </div>
+      <div class="modal-body" id="upModalBody">Yuklanmoqda...</div>
+    </div>
+  </div>
+
+  <!-- MODAL: NOTIFICATIONS -->
+  <div id="notifModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Bildirishnomalar</h3>
+        <button class="icon-btn" onclick="closeModal('notifModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="notifList" class="notif-list">Yuklanmoqda...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SHIKOYAT -->
+  <div id="reportModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Shikoyat yuborish</h3>
+        <button class="icon-btn" onclick="closeModal('reportModal')">✕</button>
+      </div>
+      <form id="reportForm" class="modal-body auth-form">
+        <div class="form-group">
+          <label>Sabab</label>
+          <select id="reportReason" required>
+            <option value="">Tanlang...</option>
+            <option value="Haqorat yoki odobsiz xabar">Haqorat yoki odobsiz xabar</option>
+            <option value="Spam yoki reklama">Spam yoki reklama</option>
+            <option value="Soxta profil">Soxta profil</option>
+            <option value="Firibgarlikka urinish">Firibgarlikka urinish</option>
+            <option value="18 yoshdan kichik foydalanuvchi">18 yoshdan kichik foydalanuvchi</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Qo'shimcha izoh</label>
+          <textarea id="reportDetails" rows="3" placeholder="Vaziyatni yozing..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-danger btn-full">Yuborish</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: KIRUVCHI QO'NG'IROQ -->
+  <div id="incomingCallModal" class="modal call-modal hidden">
+    <div class="call-card incoming-card">
+      <div class="call-pulse-wrap">
+        <div class="call-pulse-ring"></div>
+        <div class="avatar xl" id="incCallerAvatar" style="background: #3b82f6">A</div>
+      </div>
+      <h2 id="incCallerName">Foydalanuvchi</h2>
+      <p id="incCallTypeLabel" class="call-status-text">Qo'ng'iroq kelyapti...</p>
+      <div class="call-action-row">
+        <button class="call-circle-btn decline" onclick="rejectIncomingCall()" title="Rad etish">📵</button>
+        <button class="call-circle-btn accept" onclick="acceptIncomingCall()" title="Qabul qilish">📞</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FAOL AUDIO / VIDEO QO'NG'IROQ -->
+  <div id="activeCallModal" class="modal call-modal hidden">
+    <div class="call-screen" id="activeCallScreen">
+      <video id="remoteVideo" class="remote-video hidden" autoplay playsinline></video>
+      <audio id="remoteAudio" autoplay playsinline></audio>
+
+      <div id="audioCallBackdrop" class="audio-call-backdrop">
+        <div class="call-pulse-wrap">
+          <div class="call-pulse-ring" id="activePulseRing"></div>
+          <div class="avatar xl" id="callPeerAvatar" style="background: #3b82f6">A</div>
+        </div>
+        <h2 id="callPeerName">Foydalanuvchi</h2>
+        <p id="callStateText" class="call-status-text">Chaqirilmoqda...</p>
+      </div>
+
+      <div class="call-top-overlay">
+        <div>
+          <div id="callTopName" class="call-top-name">Foydalanuvchi</div>
+          <div style="display:flex; align-items:center; gap:8px; margin-top:2px;">
+            <span id="callTimerLabel" class="call-top-timer">00:00</span>
+            <span id="callSignalBadge" class="call-signal-pill hidden">A'lo</span>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button id="btnCallQuality" class="call-quality-pill hidden" onclick="cycleCallQuality()">HD 720p</button>
+          <span id="callModeBadge" class="tag-pill">Audio</span>
+        </div>
+      </div>
+
+      <video id="localVideo" class="local-video-pip hidden" autoplay muted playsinline></video>
+
+      <div class="call-controls-bar">
+        <button class="call-ctrl-btn" id="btnCallMute" onclick="toggleCallMute()" title="Mikrofon">🎙️</button>
+        <button class="call-ctrl-btn hidden" id="btnCallCam" onclick="toggleCallCamera()" title="Kamera">📷</button>
+        <button class="call-ctrl-btn hidden" id="btnCallFlip" onclick="flipCallCamera()" title="Kamera almashtirish">🔄</button>
+        <button class="call-ctrl-btn hidden" id="btnCallFit" onclick="toggleCallVideoFit()" title="Kadr">⛶</button>
+        <button class="call-ctrl-btn hidden" id="btnCallLight" onclick="toggleCallLightBoost()" title="Yorug'lik">☀️</button>
+        <button class="call-ctrl-btn hidden hide-xs" id="btnCallScreen" onclick="toggleCallScreenShare()" title="Ekran">🖥️</button>
+        <button class="call-ctrl-btn hangup" onclick="endActiveCall()" title="Tugatish">📵</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PIN SETUP -->
+  <div id="passcodeSetupModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="passcodeModalTitle">Ekran paroli</h3>
+        <button class="icon-btn" onclick="closeModal('passcodeSetupModal')">✕</button>
+      </div>
+      <form id="passcodeSetupForm" class="modal-body auth-form">
+        <input type="hidden" id="pmMode" value="set" />
+        <div id="pmCurrentWrap" class="form-group hidden">
+          <label>Joriy 4 xonali PIN-kod</label>
+          <input type="password" id="pmCurrentPin" inputmode="numeric" maxlength="4" placeholder="••••" />
+        </div>
+        <div id="pmNewWrap" class="form-group">
+          <label>Yangi 4 xonali PIN-kod</label>
+          <input type="password" id="pmNewPin" inputmode="numeric" maxlength="4" placeholder="Masalan: 2580" />
+        </div>
+        <div id="pmConfirmWrap" class="form-group">
+          <label>PIN-kodni takrorlang</label>
+          <input type="password" id="pmConfirmPin" inputmode="numeric" maxlength="4" placeholder="••••" />
+        </div>
+        <div id="pmTimeoutWrap" class="form-group">
+          <label>Avtomatik qulflash</label>
+          <select id="pmTimeout">
+            <option value="1">1 daqiqa</option>
+            <option value="5" selected>5 daqiqa</option>
+            <option value="15">15 daqiqa</option>
+            <option value="60">1 soat</option>
+            <option value="0">Faqat qo'lda</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="pmSubmitBtn">Saqlash</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN APP LOCK OVERLAY -->
+  <div id="appLockOverlay" class="lock-overlay {% if not me.screen_locked %}hidden{% endif %}">
+    <div class="lock-box">
+      <div class="avatar lg" id="lockUserAvatar" style="background: {{ me.avatar_color }}; margin:0 auto 10px;">
+        {% if me.avatar_url %}<img src="{{ me.avatar_url }}" alt="avatar" />{% else %}{{ me.full_name[0]|upper }}{% endif %}
+      </div>
+      <h3 id="lockUserName">{{ me.full_name }}</h3>
+      <p class="lock-subtitle">4 xonali PIN-kodni kiriting</p>
+      <div class="pin-dots" id="lockPinDots">
+        <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+      </div>
+      <div id="lockErrorMsg" class="lock-error">&nbsp;</div>
+      <div class="pin-keypad">
+        <button type="button" class="pin-key" onclick="lockKeyPress('1')">1</button>
+        <button type="button" class="pin-key" onclick="lockKeyPress('2')">2</button>
+        <button type="button" class="pin-key" onclick="lockKeyPress('3')">3</button>
+        <button type="button" class="pin-key" onclick="lockKeyPress('4')">4</button>
+        <button type="button" class="pin-key" onclick="lockKeyPress('5')">5</button>
+        <button type="button" class="pin-key" onclick="lockKeyPress('6')">6</button>
+        <button type="button" class="pin-key" onclick="lockKeyPress('7')">7</button>
+        <button type="button" class="pin-key" onclick="lockKeyPress('8')">8</button>
+        <button type="button" class="pin-key" onclick="lockKeyPress('9')">9</button>
+        <button type="button" class="pin-key ghost" onclick="lockClearAll()">C</button>
+        <button type="button" class="pin-key" onclick="lockKeyPress('0')">0</button>
+        <button type="button" class="pin-key ghost" onclick="lockBackspace()">⌫</button>
+      </div>
+      <button type="button" class="link-btn" style="margin-top:16px; color:var(--muted);" onclick="forgotPasscodeLogout()">
+        PIN-kodni unutdingizmi? Chiqish
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: PROFILNI TEZ TO'LDIRISH -->
+  <div id="profileSetupModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Profilingizni sozlash</h3>
+        <button class="icon-btn" onclick="closeModal('profileSetupModal')">✕</button>
+      </div>
+      <form id="profileSetupForm" class="modal-body auth-form">
+        <div class="setup-avatar-row">
+          <div class="avatar lg" id="setupAvatarPreview" style="background: {{ me.avatar_color }}">
+            {% if me.avatar_url %}<img src="{{ me.avatar_url }}" alt="avatar" />{% else %}{{ me.full_name[0]|upper }}{% endif %}
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <div style="font-weight:600; font-size:13.5px;">Profil rasmi</div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('avatarUploadInput').click()">Galereya</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('profileSetupModal'); openCameraStudio('avatar')">Kamera</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Yosh (18+)</label>
+            <input type="number" id="psAge" min="18" max="99" value="{{ me.age if me.age >= 18 else 20 }}" required />
+          </div>
+          <div class="form-group">
+            <label>Gender</label>
+            <select id="psGender" required>
+              <option value="">Select...</option>
+              <option value="erkak" {% if me.gender == 'erkak' %}selected{% endif %}>Male</option>
+              <option value="ayol" {% if me.gender == 'ayol' %}selected{% endif %}>Female</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Hudud</label>
+          <select id="psRegion" required>
+            <option value="">Hududni tanlang...</option>
+            {% for r in regions %}
+            <option value="{{ r }}" {% if r == me.region %}selected{% endif %}>{{ r }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Qiziqishlar (ixtiyoriy)</label>
+          <input type="text" id="psInterests" value="{{ me.interests }}" placeholder="IT, sport, sayohat, musiqa" maxlength="200" />
+        </div>
+        <div class="form-group">
+          <label>Bio (ixtiyoriy)</label>
+          <textarea id="psBio" rows="2" placeholder="O'zingiz haqingizda..." maxlength="300">{{ me.bio }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Saqlash</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PRO CAMERA STUDIO -->
+  <div id="cameraStudioModal" class="modal call-modal hidden">
+    <div class="camera-stage">
+      <div class="camera-topbar">
+        <button type="button" class="icon-btn light" onclick="closeCameraStudio()">✕</button>
+        <div class="camera-quality-group">
+          <button type="button" class="cam-q-btn" data-q="sd" onclick="setCameraQuality('sd')">480p</button>
+          <button type="button" class="cam-q-btn active" data-q="hd" onclick="setCameraQuality('hd')">720p</button>
+          <button type="button" class="cam-q-btn" data-q="fhd" onclick="setCameraQuality('fhd')">1080p</button>
+        </div>
+        <div style="display:flex; gap:4px; align-items:center;">
+          <button type="button" class="icon-btn light" id="btnCamLight" onclick="toggleStudioLightBoost()">☀️</button>
+          <button type="button" class="icon-btn light hidden" id="btnCamTorch" onclick="toggleCameraTorch()">⚡</button>
+          <button type="button" class="icon-btn light" onclick="flipStudioCamera()">🔄</button>
+        </div>
+      </div>
+      <div id="camRecIndicator" class="cam-rec-pill hidden">
+        <span class="rec-pulse"></span> <span id="camRecTimer">00:00</span>
+      </div>
+      <div class="camera-viewport">
+        <video id="studioPreviewVideo" autoplay muted playsinline></video>
+        <img id="studioCapturedImg" class="hidden" alt="Preview" />
+        <video id="studioCapturedVideo" class="hidden" controls playsinline loop></video>
+      </div>
+      <div id="camCaptionWrap" class="camera-caption-bar hidden">
+        <input type="text" id="camCaptionInput" placeholder="Izoh yozing..." maxlength="400" />
+      </div>
+      <div id="camLiveControls" class="camera-bottom-bar">
+        <div class="cam-mode-switch" id="camModeSwitch">
+          <button type="button" class="cam-mode-btn active" id="camModePhoto" onclick="setCameraMode('photo')">FOTO</button>
+          <button type="button" class="cam-mode-btn" id="camModeVideo" onclick="setCameraMode('video')">VIDEO</button>
+        </div>
+        <button type="button" class="cam-shutter-btn" id="btnCamShutter" onclick="handleCameraShutter()"></button>
+        <div id="camTargetLabel" class="cam-target-hint">Story</div>
+      </div>
+      <div id="camReviewControls" class="camera-review-bar hidden">
+        <button type="button" class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.35);" onclick="retakeCameraCapture()">Qayta olish</button>
+        <button type="button" class="btn btn-primary" id="btnCamConfirmSend" onclick="sendCameraCapture()">Yuborish</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: QIDIRUV FILTRI (MALE / FEMALE) -->
+  <div id="discoverFilterModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Qidiruv filtri</h3>
+        <button class="icon-btn" onclick="closeModal('discoverFilterModal')">✕</button>
+      </div>
+      <div class="modal-body auth-form">
+        <div class="form-group">
+          <label>Gender</label>
+          <div class="gender-seg">
+            <button type="button" class="g-seg-btn active" data-g="" onclick="selectFilterGender('')">All</button>
+            <button type="button" class="g-seg-btn" data-g="erkak" onclick="selectFilterGender('erkak')">Male</button>
+            <button type="button" class="g-seg-btn" data-g="ayol" onclick="selectFilterGender('ayol')">Female</button>
+          </div>
+          <input type="hidden" id="filterGender" value="" />
+        </div>
+
+        <div class="form-group">
+          <label>Hudud</label>
+          <select id="filterRegion">
+            <option value="">Barcha hududlar</option>
+            {% for r in regions %}
+            <option value="{{ r }}">{{ r }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Yosh oralig'i (18–99)</label>
+          <div class="age-range-row">
+            <input type="number" id="filterMinAge" min="18" max="99" value="18" />
+            <span class="user-sub">dan</span>
+            <input type="number" id="filterMaxAge" min="18" max="99" value="60" />
+            <span class="user-sub">gacha</span>
+          </div>
+        </div>
+
+        <div class="toggle-item" style="padding-bottom:6px;">
+          <div>
+            <div class="toggle-title">Faqat hozir onlaynlar</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="filterOnlineOnly" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-item" style="padding-top:6px;">
+          <div>
+            <div class="toggle-title">Faqat tasdiqlanganlar</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="filterVerifiedOnly" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:6px;">
+          <button type="button" class="btn btn-outline" style="flex:1;" onclick="resetDiscoverFilters(true)">Tozalash</button>
+          <button type="button" class="btn btn-primary" style="flex:1.4;" onclick="applyDiscoverFilterModal()">Qo'llash</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CUSTOM CONFIRM DIALOG -->
+  <div id="confirmDialogModal" class="modal hidden" style="z-index: 420;">
+    <div class="modal-box" style="max-width: 380px;">
+      <div class="modal-header">
+        <h3 id="confirmDialogTitle">Tasdiqlash</h3>
+        <button class="icon-btn" onclick="resolveConfirmDialog(false)">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmDialogText" style="font-size:14px; line-height:1.5; color:var(--text);"></p>
+      </div>
+      <div class="modal-footer" style="display:flex; gap:8px; justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="resolveConfirmDialog(false)">Bekor qilish</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirmDialogOkBtn" onclick="resolveConfirmDialog(true)">Tasdiqlash</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: STORY KO'RUVCHILAR -->
+  <div id="storyViewersModal" class="modal hidden" style="z-index: 360;">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Storyni ko'rganlar</h3>
+        <button class="icon-btn" onclick="closeModal('storyViewersModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="storyViewersList" class="notif-list">Yuklanmoqda...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CHAT RASM PREVIEW -->
+  <div id="chatImagePreviewModal" class="modal hidden" style="z-index: 340;">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Rasm yuborish</h3>
+        <button class="icon-btn" onclick="cancelChatImagePreview()">✕</button>
+      </div>
+      <form id="chatImagePreviewForm" class="modal-body auth-form">
+        <div class="chat-img-preview-box">
+          <img id="chatImagePreviewEl" src="" alt="Preview" />
+        </div>
+        <div class="form-group">
+          <input type="text" id="chatImageCaptionInput" placeholder="Izoh qo'shish (ixtiyoriy)..." maxlength="500" />
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-outline" style="flex:1;" onclick="cancelChatImagePreview()">Bekor</button>
+          <button type="submit" class="btn btn-primary" style="flex:1.4;" id="btnSendChatImagePreview">Yuborish</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX -->
+  <div id="lightboxModal" class="modal hidden" onclick="closeModal('lightboxModal')">
+    <img id="lightboxImg" class="lightbox-img" src="" alt="Rasm" />
+  </div>
+
+  <script>
+    window.CURRENT_USER = {{ me | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='js/app.js', v=asset_v) }}"></script>
+</body>
+</html>

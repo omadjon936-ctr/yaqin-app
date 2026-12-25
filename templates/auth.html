@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#090b10" />
+  <meta name="csrf-token" content="{{ csrf_token }}" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <title>Yaqin — Kirish</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=asset_v) }}" />
+</head>
+<body class="auth-body">
+  <div class="auth-ambient" aria-hidden="true">
+    <span class="auth-orb orb-1"></span>
+    <span class="auth-orb orb-2"></span>
+  </div>
+
+  <button type="button" class="auth-theme-toggle" id="authThemeBtn" onclick="toggleAuthTheme()" title="Mavzuni almashtirish" aria-label="Mavzuni almashtirish">
+    <svg id="authThemeIcon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+  </button>
+
+  <main class="auth-wrapper">
+    <header class="auth-hero">
+      <div class="auth-logo-mark">
+        <svg viewBox="0 0 512 512" width="34" height="34" aria-hidden="true">
+          <path d="M148 136 L256 278 L364 136" fill="none" stroke="#ffffff" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="256" y1="278" x2="256" y2="388" stroke="#ffffff" stroke-width="54" stroke-linecap="round"/>
+          <circle cx="364" cy="136" r="26" fill="#4ade80"/>
+        </svg>
+      </div>
+      <h1>Yaqin</h1>
+      <p id="authSubtitle">Yaqinlaringiz bilan tez, toza va xavfsiz muloqot</p>
+    </header>
+
+    <section class="auth-card">
+      <div class="auth-seg" id="mainAuthTabs" role="tablist">
+        <button type="button" class="auth-seg-btn active" id="tabLogin" onclick="switchAuthTab('login')">Kirish</button>
+        <button type="button" class="auth-seg-btn" id="tabRegister" onclick="switchAuthTab('register')">Ro'yxatdan o'tish</button>
+      </div>
+
+      <div id="authAlert" class="alert hidden" role="alert"></div>
+      <div id="authInfo" class="alert success hidden" role="status"></div>
+
+      <!-- 1A: KIRISH -->
+      <div id="loginSection">
+        <form id="passwordLoginForm" class="auth-form">
+          <div class="auth-field">
+            <label for="loginEmail">Email yoki @username</label>
+            <div class="auth-input-wrap">
+              <svg class="auth-input-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+              <input type="text" id="loginEmail" placeholder="misol@gmail.com" required autocomplete="username" />
+            </div>
+          </div>
+
+          <div class="auth-field">
+            <div class="auth-label-row">
+              <label for="loginPassword">Parol</label>
+              <button type="button" class="auth-inline-link" onclick="openResetBox()">Unutdingizmi?</button>
+            </div>
+            <div class="auth-input-wrap">
+              <svg class="auth-input-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <input type="password" id="loginPassword" placeholder="Parolingizni kiriting" required autocomplete="current-password" />
+              <button type="button" class="auth-eye-btn" onclick="togglePwVisibility('loginPassword', this)" aria-label="Parolni ko'rsatish">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg btn-full" id="btnPwLogin">Kirish</button>
+
+          <div class="auth-divider"><span>yoki</span></div>
+
+          <button type="button" class="btn btn-soft btn-lg btn-full" onclick="setLoginMode('otp')">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Gmail kod bilan kirish</span>
+          </button>
+        </form>
+
+        <form id="otpLoginForm" class="auth-form hidden">
+          <div class="auth-field">
+            <label for="otpLoginEmail">Gmail manzilingiz yoki @username</label>
+            <div class="auth-input-wrap">
+              <svg class="auth-input-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+              <input type="text" id="otpLoginEmail" placeholder="misol@gmail.com" required autocomplete="email" />
+            </div>
+          </div>
+          <p class="auth-hint">Pochtangizga parolsiz kirish uchun 6 xonali bir martalik kod yuboriladi.</p>
+          <button type="submit" class="btn btn-primary btn-lg btn-full" id="btnSendLoginOtp">Kod olish</button>
+          <button type="button" class="btn btn-soft btn-lg btn-full" onclick="setLoginMode('password')">Parol bilan kirish</button>
+        </form>
+      </div>
+
+      <!-- 1B: RO'YXATDAN O'TISH -->
+      <form id="registerForm" class="auth-form hidden">
+        <div class="auth-field">
+          <label for="regName">Ismingiz</label>
+          <div class="auth-input-wrap">
+            <svg class="auth-input-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <input type="text" id="regName" placeholder="Masalan: Jasur" required minlength="2" maxlength="50" autocomplete="name" />
+          </div>
+        </div>
+
+        <div class="auth-field">
+          <label for="regEmail">Gmail manzilingiz</label>
+          <div class="auth-input-wrap">
+            <svg class="auth-input-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+            <input type="email" id="regEmail" placeholder="misol@gmail.com" required autocomplete="email" />
+          </div>
+        </div>
+
+        <div class="auth-field">
+          <label for="regPassword">Parol (kamida 6 belgi)</label>
+          <div class="auth-input-wrap">
+            <svg class="auth-input-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <input type="password" id="regPassword" placeholder="Kamida 6 ta belgi" required minlength="6" autocomplete="new-password" />
+            <button type="button" class="auth-eye-btn" onclick="togglePwVisibility('regPassword', this)" aria-label="Parolni ko'rsatish">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <label class="checkbox-row auth-terms-check">
+          <input type="checkbox" id="regTerms" required />
+          <span>18 yoshdan kattaman va <a href="#" onclick="openTerms(event)">foydalanish shartlari</a>ga roziman.</span>
+        </label>
+
+        <button type="submit" class="btn btn-primary btn-lg btn-full" id="btnSendRegOtp">Davom etish</button>
+      </form>
+
+      <!-- 2: 6 XONALI OTP TASDIQLASH -->
+      <div id="otpVerifySection" class="hidden">
+        <div class="otp-header">
+          <div class="otp-icon-circle">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+          </div>
+          <h3>Tasdiqlash kodi</h3>
+          <p id="otpTargetDesc" class="auth-hint">6 xonali kod pochtangizga yuborildi</p>
+        </div>
+
+        <div id="devOtpNotice" class="dev-otp-box hidden"></div>
+
+        <form id="otpVerifyForm" class="auth-form">
+          <div class="otp-digits" id="otpDigitsWrap">
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-idx="0" autocomplete="one-time-code" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-idx="1" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-idx="2" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-idx="3" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-idx="4" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-idx="5" />
+          </div>
+
+          <div id="resetNewPwWrap" class="auth-field hidden">
+            <label for="resetNewPassword">Yangi parol (kamida 6 belgi)</label>
+            <div class="auth-input-wrap">
+              <svg class="auth-input-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <input type="password" id="resetNewPassword" placeholder="Yangi parolingizni kiriting" minlength="6" />
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg btn-full" id="btnVerifyOtp">Tasdiqlash</button>
+
+          <div class="otp-footer-row">
+            <button type="button" class="link-btn" id="btnResendOtp" onclick="resendOtp()" disabled>Qayta yuborish (60s)</button>
+            <button type="button" class="link-btn" style="color:var(--muted);" onclick="backToAuthStart()">← Orqaga</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 3: PAROLNI TIKLASH -->
+      <div id="resetRequestSection" class="hidden">
+        <div class="otp-header" style="margin-bottom:14px;">
+          <h3>Parolni tiklash</h3>
+          <p class="auth-hint">Ro'yxatdan o'tgan Gmail manzilingizga 6 xonali tiklash kodi yuboriladi.</p>
+        </div>
+        <form id="resetRequestForm" class="auth-form">
+          <div class="auth-field">
+            <label for="resetEmailInput">Gmail manzil</label>
+            <div class="auth-input-wrap">
+              <svg class="auth-input-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+              <input type="text" id="resetEmailInput" placeholder="misol@gmail.com" required />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg btn-full" id="btnSendResetOtp">Kod yuborish</button>
+          <button type="button" class="btn btn-soft btn-lg btn-full" onclick="backToAuthStart()">← Kirishga qaytish</button>
+        </form>
+      </div>
+    </section>
+
+    <footer class="auth-foot-note">
+      <span>Xavfsiz shifrlangan ulanish • Yaqin</span>
+    </footer>
+  </main>
+
+  <div id="termsModal" class="modal hidden" onclick="if(event.target===this) closeTerms()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Foydalanish shartlari</h3>
+        <button class="icon-btn" onclick="closeTerms()">✕</button>
+      </div>
+      <div class="modal-body terms-text" style="display:flex; flex-direction:column; gap:10px; font-size:13.5px; color:var(--muted);">
+        <p><strong style="color:var(--text);">1. Yosh cheklovi:</strong> Yaqin platformasidan faqat 18 yoshga to'lgan shaxslar foydalanishi mumkin.</p>
+        <p><strong style="color:var(--text);">2. Akkaunt xavfsizligi:</strong> Ro'yxatdan o'tish va kirish 6 xonali Gmail tasdiqlash kodi orqali himoyalanadi.</p>
+        <p><strong style="color:var(--text);">3. Hurmatli muloqot:</strong> Spam, haqorat va soxta profillar taqiqlanadi.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary btn-sm" onclick="closeTerms()">Tushunarli</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function applyAuthTheme(t) {
+      document.documentElement.setAttribute('data-theme', t);
+      localStorage.setItem('yaqin_theme', t);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', t === 'light' ? '#f5f7fa' : '#090b10');
+    }
+    applyAuthTheme(localStorage.getItem('yaqin_theme') || 'dark');
+    function toggleAuthTheme() {
+      const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+      applyAuthTheme(cur === 'dark' ? 'light' : 'dark');
+    }
+
+    function togglePwVisibility(inputId, btn) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.classList.toggle('active', show);
+    }
+
+    const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    const _origAuthFetch = window.fetch.bind(window);
+    window.fetch = (input, init = {}) => {
+      const method = (init.method || 'GET').toUpperCase();
+      if (CSRF_TOKEN && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
+        const headers = new Headers(init.headers || {});
+        if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', CSRF_TOKEN);
+        init = { ...init, headers };
+      }
+      return _origAuthFetch(input, init);
+    };
+
+    let otpState = { email: '', purpose: 'login', resendSec: 0, timer: null };
+
+    function showAlert(msg) {
+      document.getElementById('authInfo').classList.add('hidden');
+      const el = document.getElementById('authAlert');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+    function showInfo(msg) {
+      document.getElementById('authAlert').classList.add('hidden');
+      const el = document.getElementById('authInfo');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+    function hideMessages() {
+      document.getElementById('authAlert').classList.add('hidden');
+      document.getElementById('authInfo').classList.add('hidden');
+    }
+    function openTerms(e) { e.preventDefault(); document.getElementById('termsModal').classList.remove('hidden'); }
+    function closeTerms() { document.getElementById('termsModal').classList.add('hidden'); }
+
+    function switchAuthTab(tab) {
+      hideMessages();
+      document.getElementById('otpVerifySection').classList.add('hidden');
+      document.getElementById('resetRequestSection').classList.add('hidden');
+      document.getElementById('mainAuthTabs').classList.remove('hidden');
+      document.getElementById('loginSection').classList.toggle('hidden', tab !== 'login');
+      document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+      document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+      document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+    }
+
+    function setLoginMode(mode) {
+      hideMessages();
+      document.getElementById('otpLoginForm').classList.toggle('hidden', mode !== 'otp');
+      document.getElementById('passwordLoginForm').classList.toggle('hidden', mode !== 'password');
+    }
+
+    function openResetBox() {
+      hideMessages();
+      document.getElementById('mainAuthTabs').classList.add('hidden');
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('registerForm').classList.add('hidden');
+      document.getElementById('otpVerifySection').classList.add('hidden');
+      document.getElementById('resetRequestSection').classList.remove('hidden');
+    }
+
+    function backToAuthStart() {
+      clearInterval(otpState.timer);
+      switchAuthTab(otpState.purpose === 'register' ? 'register' : 'login');
+    }
+
+    function showOtpStep(email, maskedEmail, purpose, delivery, devCode) {
+      hideMessages();
+      otpState.email = email;
+      otpState.purpose = purpose;
+
+      document.getElementById('mainAuthTabs').classList.add('hidden');
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('registerForm').classList.add('hidden');
+      document.getElementById('resetRequestSection').classList.add('hidden');
+      document.getElementById('otpVerifySection').classList.remove('hidden');
+
+      document.getElementById('otpTargetDesc').textContent =
+        delivery === 'smtp'
+          ? `${maskedEmail} pochtangizga 6 xonali kod yuborildi.`
+          : `${maskedEmail} uchun 6 xonali sinov kodi tayyor.`;
+
+      const devBox = document.getElementById('devOtpNotice');
+      if (delivery === 'dev' && devCode) {
+        devBox.textContent = '';
+        const strong = document.createElement('strong');
+        strong.textContent = 'Sinov rejimi (SMTP ulanmagan):';
+        const br = document.createElement('br');
+        const label = document.createTextNode('Kodingiz: ');
+        const span = document.createElement('span');
+        span.style.cssText = 'font-size:20px; letter-spacing:4px; color:var(--primary); font-weight:800;';
+        span.textContent = String(devCode);
+        devBox.append(strong, br, label, span);
+        devBox.classList.remove('hidden');
+      } else {
+        devBox.classList.add('hidden');
+      }
+
+      const isReset = purpose === 'reset';
+      document.getElementById('resetNewPwWrap').classList.toggle('hidden', !isReset);
+      document.getElementById('resetNewPassword').required = isReset;
+      document.getElementById('btnVerifyOtp').textContent = isReset ? 'Parolni yangilash' : 'Tasdiqlash va kirish';
+
+      const boxes = document.querySelectorAll('.otp-box');
+      boxes.forEach((b) => { b.value = ''; });
+      boxes[0].focus();
+      startResendTimer(60);
+    }
+
+    function startResendTimer(sec) {
+      clearInterval(otpState.timer);
+      otpState.resendSec = sec;
+      const btn = document.getElementById('btnResendOtp');
+      btn.disabled = true;
+      btn.textContent = `Qayta yuborish (${sec}s)`;
+      otpState.timer = setInterval(() => {
+        otpState.resendSec--;
+        if (otpState.resendSec <= 0) {
+          clearInterval(otpState.timer);
+          btn.disabled = false;
+          btn.textContent = 'Kodni qayta yuborish';
+        } else {
+          btn.textContent = `Qayta yuborish (${otpState.resendSec}s)`;
+        }
+      }, 1000);
+    }
+
+    const otpBoxes = Array.from(document.querySelectorAll('.otp-box'));
+    otpBoxes.forEach((box, idx) => {
+      box.addEventListener('input', () => {
+        const val = box.value.replace(/\D/g, '');
+        box.value = val.slice(-1);
+        if (box.value && idx < otpBoxes.length - 1) otpBoxes[idx + 1].focus();
+        if (otpState.purpose !== 'reset' && getOtpCode().length === 6) {
+          document.getElementById('otpVerifyForm').requestSubmit();
+        }
+      });
+      box.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && !box.value && idx > 0) otpBoxes[idx - 1].focus();
+      });
+      box.addEventListener('paste', (e) => {
+        const text = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
+        if (text.length) {
+          e.preventDefault();
+          text.split('').forEach((ch, i) => { if (otpBoxes[i]) otpBoxes[i].value = ch; });
+          otpBoxes[Math.min(5, text.length - 1)].focus();
+          if (otpState.purpose !== 'reset' && text.length === 6) {
+            document.getElementById('otpVerifyForm').requestSubmit();
+          }
+        }
+      });
+    });
+
+    function getOtpCode() { return otpBoxes.map((b) => b.value).join(''); }
+
+    document.getElementById('otpLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); hideMessages();
+      const btn = document.getElementById('btnSendLoginOtp');
+      btn.disabled = true; btn.textContent = 'Yuborilmoqda...';
+      const res = await fetch('/api/login/otp-request', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: document.getElementById('otpLoginEmail').value })
+      });
+      const data = await res.json();
+      btn.disabled = false; btn.textContent = 'Kod olish';
+      if (!res.ok) return showAlert(data.error || 'Xatolik yuz berdi');
+      showOtpStep(data.email, data.masked_email, 'login', data.delivery, data.dev_code);
+    });
+
+    document.getElementById('passwordLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); hideMessages();
+      const btn = document.getElementById('btnPwLogin');
+      btn.disabled = true; btn.textContent = 'Tekshirilmoqda...';
+      const res = await fetch('/api/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('loginEmail').value,
+          password: document.getElementById('loginPassword').value
+        })
+      });
+      const data = await res.json();
+      btn.disabled = false; btn.textContent = 'Kirish';
+      if (!res.ok) return showAlert(data.error || 'Kirishda xatolik');
+      if (data.requires_otp) showOtpStep(data.email, data.masked_email, 'login', data.delivery, data.dev_code);
+      else window.location.href = '/';
+    });
+
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); hideMessages();
+      const btn = document.getElementById('btnSendRegOtp');
+      btn.disabled = true; btn.textContent = 'Yuborilmoqda...';
+      const res = await fetch('/api/register', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          full_name: document.getElementById('regName').value,
+          email: document.getElementById('regEmail').value,
+          password: document.getElementById('regPassword').value,
+          accepted_terms: document.getElementById('regTerms').checked
+        })
+      });
+      const data = await res.json();
+      btn.disabled = false; btn.textContent = 'Davom etish';
+      if (!res.ok) return showAlert(data.error || "Ro'yxatdan o'tishda xatolik");
+      showOtpStep(data.email, data.masked_email, 'register', data.delivery, data.dev_code);
+    });
+
+    document.getElementById('resetRequestForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); hideMessages();
+      const btn = document.getElementById('btnSendResetOtp');
+      btn.disabled = true; btn.textContent = 'Yuborilmoqda...';
+      const res = await fetch('/api/password-reset/send-otp', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: document.getElementById('resetEmailInput').value })
+      });
+      const data = await res.json();
+      btn.disabled = false; btn.textContent = 'Kod yuborish';
+      if (!res.ok) return showAlert(data.error || 'Xatolik');
+      showOtpStep(data.email, data.masked_email, 'reset', data.delivery, data.dev_code);
+    });
+
+    document.getElementById('otpVerifyForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); hideMessages();
+      const code = getOtpCode();
+      if (code.length !== 6) return showAlert("6 xonali kodni to'liq kiriting.");
+
+      const btn = document.getElementById('btnVerifyOtp');
+      btn.disabled = true;
+      let endpoint = '/api/login/verify-otp';
+      let body = { email: otpState.email, code };
+      if (otpState.purpose === 'register') endpoint = '/api/register/verify-otp';
+      else if (otpState.purpose === 'reset') {
+        endpoint = '/api/password-reset/verify';
+        body.new_password = document.getElementById('resetNewPassword').value;
+      }
+
+      const res = await fetch(endpoint, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      btn.disabled = false;
+      if (!res.ok) return showAlert(data.error || "Kod noto'g'ri");
+
+      if (otpState.purpose === 'reset') {
+        switchAuthTab('login');
+        setLoginMode('password');
+        showInfo("Parolingiz yangilandi! Endi yangi parol bilan kirishingiz mumkin.");
+      } else {
+        window.location.href = '/';
+      }
+    });
+
+    async function resendOtp() {
+      hideMessages();
+      const res = await fetch('/api/otp/resend', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: otpState.email, purpose: otpState.purpose })
+      });
+      const data = await res.json();
+      if (!res.ok) return showAlert(data.error || "Qayta yuborilmadi");
+      showOtpStep(otpState.email, data.masked_email || otpState.email, otpState.purpose, data.delivery, data.dev_code);
+      showInfo("Yangi 6 xonali kod yuborildi!");
+    }
+  </script>
+</body>
+</html>

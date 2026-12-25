@@ -1,0 +1,17 @@
+{
+  "name": "Yaqin — Stories, Reels va Jonli Muloqot",
+  "short_name": "Yaqin",
+  "description": "Zamonaviy, tezkor va xavfsiz ijtimoiy tarmoq hamda muloqot ilovasi",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090b10",
+  "theme_color": "#3b82f6",
+  "icons": [
+    {
+      "src": "/static/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
