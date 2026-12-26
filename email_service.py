@@ -1,5 +1,7 @@
+import json
 import os
 import smtplib
+import urllib.request
 from email.message import EmailMessage
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -28,6 +30,10 @@ def load_env_file():
 load_env_file()
 
 
+def get_webhook_url():
+    return (os.environ.get("EMAIL_WEBHOOK_URL") or "").strip()
+
+
 def get_smtp_config():
     email = (os.environ.get("SMTP_EMAIL") or "").strip()
     password = (os.environ.get("SMTP_APP_PASSWORD") or "").replace(" ", "").strip()
@@ -40,6 +46,8 @@ def get_smtp_config():
 
 
 def is_smtp_configured():
+    if get_webhook_url():
+        return True
     email, password, _, _ = get_smtp_config()
     return bool(email and password)
 
@@ -55,11 +63,44 @@ def mask_email(email: str) -> str:
     return f"{masked}@{domain}"
 
 
+def _send_via_webhook(webhook_url: str, to_email: str, subject: str, plain_body: str, html_body: str):
+    payload = json.dumps({
+        "to": to_email,
+        "subject": subject,
+        "plain": plain_body,
+        "html": html_body,
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        webhook_url,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            raw = resp.read().decode("utf-8", errors="ignore")
+        try:
+            result = json.loads(raw)
+        except json.JSONDecodeError:
+            print(f"[YAQIN WEBHOOK XATO]: JSON emas: {raw[:200]}")
+            return False, "error", "Google Script ruxsat sozlamasi noto'g'ri ('Hamma' qilib tanlang)."
+        if result.get("ok"):
+            return True, "smtp", None
+        err = result.get("error") or "Noma'lum xatolik"
+        print(f"[YAQIN WEBHOOK XATO]: {err}")
+        return False, "error", f"Gmail orqali xabar yuborishda xatolik: {err}"
+    except Exception as exc:
+        print(f"[YAQIN WEBHOOK XATO]: {exc}")
+        return False, "error", f"Gmail orqali xabar yuborishda xatolik: {exc}"
+
+
 def send_otp_email(to_email: str, code: str, purpose: str = "login"):
     """
     Gmail orqali 6 xonali tasdiqlash kodini yuboradi.
     Qaytaradi: (ok: bool, mode: 'smtp'|'dev'|'error', detail: str|None)
     """
+    webhook_url = get_webhook_url()
     smtp_email, smtp_pass, smtp_host, smtp_port = get_smtp_config()
 
     titles = {
@@ -68,19 +109,6 @@ def send_otp_email(to_email: str, code: str, purpose: str = "login"):
         "reset": ("Yaqin — Parolni tiklash kodi", "Parolingizni yangilash uchun tasdiqlash kodingiz:"),
     }
     subject, intro = titles.get(purpose, titles["login"])
-
-    if not smtp_email or not smtp_pass:
-        print("=" * 52)
-        print(f"[YAQIN OTP - SINOV REJIMI] Email: {to_email}")
-        print(f"[YAQIN OTP - KOD]: {code}  (5 daqiqa amal qiladi)")
-        print("Haqiqiy Gmail yuborish uchun .env faylida SMTP_EMAIL va SMTP_APP_PASSWORD yozing.")
-        print("=" * 52)
-        return True, "dev", code
-
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = f"Yaqin Ilovasi <{smtp_email}>"
-    msg["To"] = to_email
 
     plain_body = (
         f"Assalomu alaykum!\n\n"
@@ -104,6 +132,22 @@ def send_otp_email(to_email: str, code: str, purpose: str = "login"):
       </div>
     </div>
     """
+
+    if webhook_url:
+        return _send_via_webhook(webhook_url, to_email, subject, plain_body, html_body)
+
+    if not smtp_email or not smtp_pass:
+        print("=" * 52)
+        print(f"[YAQIN OTP - SINOV REJIMI] Email: {to_email}")
+        print(f"[YAQIN OTP - KOD]: {code}  (5 daqiqa amal qiladi)")
+        print("Haqiqiy Gmail yuborish uchun .env faylida SMTP_EMAIL va SMTP_APP_PASSWORD yozing.")
+        print("=" * 52)
+        return True, "dev", code
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = f"Yaqin Ilovasi <{smtp_email}>"
+    msg["To"] = to_email
     msg.set_content(plain_body)
     msg.add_alternative(html_body, subtype="html")
 
