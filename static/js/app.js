@@ -2146,7 +2146,7 @@ document.getElementById("chatImagePreviewForm")?.addEventListener("submit", asyn
 async function startVoiceRecording() {
   if (!currentPartner) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return showToast("Brauzer mikrofonni qo'llab-quvvatlamaydi.");
-  try {
+  try {S
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     audioChunks = []; recCancelled = false;
     mediaRecorder = new MediaRecorder(stream);
@@ -3444,3 +3444,4 @@ async function selectRingtone(rt) {
 
 renderBadgePicker();
 syncBadgesAndBeaconsUI();
+S
